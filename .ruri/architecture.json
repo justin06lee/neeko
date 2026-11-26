@@ -1,0 +1,1044 @@
+{
+  "description": "neeko is a framework on top of Firefox that hides Firefox's interface and lets you build any browser UI in plain HTML/CSS/JS, with Firefox underneath for real browser functionality.",
+  "features": [
+    "Hides Firefox chrome; custom ui/ fills window before first paint",
+    "Content slot via data-neeko-content positions real page",
+    "macOS window buttons via data-neeko-window-buttons element",
+    "Falls back to normal Firefox UI, keeping tabs/extensions/session working",
+    "JS tabs, navigation, address bar API with favicon, sound, mute, crash, duplicate, move, groups, events",
+    "Private windows use app start/private page; pages know neekoPage.private",
+    "Profiles as containers, one per window, with picker, manage, clear, switchable ephemeral, events",
+    "Default-browser check, set, and needed event",
+    "Import bookmarks, history, logins incl multi-profile per-profile counts, plus file",
+    "Fallback theming plus menu trimming for Firefox-drawn dialogs, doorhangers, bars, menus",
+    "Notification bars and permission prompts API with actions, styling, no flash",
+    "Find-in-page plus link/loading status events using Firefox engine",
+    "Downloads list with progress, open, reveal, cancel, retry, remove",
+    "Browser-owned about: pages from pages/ with neekoPage go/open/settings/search",
+    "App-folder build from browser.json plus branding plus ui, artifact/full/release",
+    "Lazily started helper binaries; streaming fetch proxied to them"
+  ],
+  "layers": [
+    {
+      "name": "Demo UI",
+      "what": "Plain HTML/CSS/JS demo browser UI built only on the neeko API",
+      "slug": "demo-ui",
+      "paths": [
+        "ui/"
+      ]
+    },
+    {
+      "name": "API client",
+      "what": "UI-side neeko global; message-port RPC plus event listeners over plain data",
+      "slug": "api-client",
+      "paths": [
+        "src/browser/neeko/neeko-api.js"
+      ]
+    },
+    {
+      "name": "Window shell",
+      "what": "Privileged per-window hook: hides Firefox UI, mounts custom UI, overlays page, injects API",
+      "slug": "window-shell",
+      "paths": [
+        "src/browser/neeko/NeekoWindow.sys.mjs",
+        "src/browser/neeko/neeko-ui.css",
+        "src/browser/neeko/neeko.css"
+      ]
+    },
+    {
+      "name": "API server",
+      "what": "Privileged Firefox-side API: tabs, groups, navigation, prompts, fullscreen, downloads, bookmarks, settings, pages, find, status, notifications plus fallbacks",
+      "slug": "api-server",
+      "paths": [
+        "src/browser/neeko/NeekoAPI.sys.mjs",
+        "src/browser/neeko/NeekoDownloads.sys.mjs",
+        "src/browser/neeko/NeekoPanels.sys.mjs",
+        "src/browser/neeko/NeekoSettings.sys.mjs",
+        "src/browser/neeko/NeekoBookmarks.sys.mjs",
+        "src/browser/neeko/NeekoPages.sys.mjs",
+        "src/browser/neeko/NeekoPageParent.sys.mjs",
+        "src/browser/neeko/NeekoPageChild.sys.mjs",
+        "src/browser/neeko/NeekoHelpers.sys.mjs",
+        "src/browser/neeko/NeekoContainers.sys.mjs",
+        "src/browser/neeko/NeekoSecrets.sys.mjs",
+        "src/browser/neeko/NeekoSecrets.worker.js"
+      ]
+    },
+    {
+      "name": "Fallback theme",
+      "what": "App theme variables applied to Firefox-drawn dialogs, doorhangers, and bars",
+      "slug": "fallback-theme",
+      "paths": [
+        "src/browser/neeko/NeekoTheme.sys.mjs",
+        "src/browser/neeko/neeko-theme.css",
+        "src/browser/neeko/neeko-theme-dialog.css"
+      ]
+    },
+    {
+      "name": "Menu trimming",
+      "what": "browser.json menus allowlist trimming Firefox menubar and context menus",
+      "slug": "menu-trimming",
+      "paths": [
+        "src/browser/neeko/NeekoMenus.sys.mjs",
+        "src/browser/neeko/NeekoMenuNames.sys.mjs"
+      ]
+    },
+    {
+      "name": "Privacy defaults",
+      "what": "No-telemetry default prefs plus startup privacy behavior browsers inherit automatically",
+      "slug": "privacy",
+      "paths": [
+        "src/browser/neeko/firefox-neeko-privacy.js",
+        "src/browser/neeko/firefox-neeko.js",
+        "src/browser/neeko/NeekoPrivacy.sys.mjs",
+        "branding/prefs.js"
+      ]
+    },
+    {
+      "name": "App build",
+      "what": "Makefile plus bun/surfer tooling turning app folder into branded Firefox build and package",
+      "slug": "app-build",
+      "paths": [
+        "Makefile",
+        "tools/app.ts",
+        "tools/new-browser.ts",
+        "tools/builds.py",
+        "browser.json",
+        "neeko.json",
+        "surfer.json",
+        "configs/",
+        "branding/"
+      ]
+    },
+    {
+      "name": "Test harness",
+      "what": "Marionette end-to-end API, mitmproxy privacy, and release-identity checks",
+      "slug": "test-harness",
+      "paths": [
+        "tools/test_api.py",
+        "tools/test_api.js",
+        "tools/test_privacy.py",
+        "tools/test_release.py",
+        "tools/marionette.py",
+        "tools/privacy_proxy.py",
+        "tools/test_containers.js",
+        "tools/test_install.py",
+        "tools/test_relaunch.js",
+        "tools/test_wipe.py",
+        "tools/test_helper.py",
+        "helpers/hello.py"
+      ]
+    },
+    {
+      "name": "Firefox engine",
+      "what": "Pinned Firefox 156.0.1 source plus artifact binaries; tabs, session, extensions, rendering",
+      "slug": "firefox-engine",
+      "paths": [
+        "engine/"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "name": "Custom UI action",
+      "steps": [
+        "demo UI (ui/app.js)",
+        "neeko global (src/browser/neeko/neeko-api.js)",
+        "message-port RPC",
+        "API server (src/browser/neeko/NeekoAPI.sys.mjs)",
+        "Firefox window (NeekoWindow.sys.mjs)",
+        "Firefox engine (engine/)"
+      ]
+    },
+    {
+      "name": "Unhandled prompt fallback",
+      "steps": [
+        "Firefox prompt event",
+        "API server (src/browser/neeko/NeekoAPI.sys.mjs)",
+        "no UI listener detected",
+        "fallback panels (src/browser/neeko/NeekoPanels.sys.mjs)",
+        "panel anchored to page top edge"
+      ]
+    },
+    {
+      "name": "App build and launch",
+      "steps": [
+        "app folder (browser.json, ui/, branding/, helpers/)",
+        "build tooling (tools/app.ts)",
+        "helper links (dev) or signed copies (release) in neeko-helpers/",
+        "surfer + mach artifact build (engine/)",
+        "dev profile launch (Makefile run)",
+        "window shell (src/browser/neeko/NeekoWindow.sys.mjs)"
+      ]
+    },
+    {
+      "name": "Browser-owned page",
+      "steps": [
+        "pages/<name>.html",
+        "NeekoPages mapping to about:<name>",
+        "sandboxed about: content process",
+        "neekoPage child/parent actors",
+        "API server settings/search/tab calls"
+      ]
+    }
+  ],
+  "layout": [
+    "ui/ — demo custom UI: index.html plus app.js built only on neeko API",
+    "src/browser/neeko/ — all neeko privileged code: window hook, API server, panels, prefs",
+    "src/browser/neeko/NeekoPages.sys.mjs plus NeekoPageParent/Child — about: pages mapping and neekoPage bridge, incl. private start page",
+    "src/browser/neeko/NeekoTheme.sys.mjs plus neeko-theme.css/dialog — app theme on Firefox dialogs, doorhangers, bars",
+    "src/browser/neeko/NeekoMenus.sys.mjs plus NeekoMenuNames — browser.json menus trimming",
+    "src/browser/neeko/NeekoSettings.sys.mjs — shared UI/page settings store",
+    "src/browser/neeko/NeekoBookmarks.sys.mjs — bookmark panel fallback and request event",
+    "src/browser/neeko/NeekoHelpers.sys.mjs — app helper-process lifecycle, lazy start and restart",
+    "src/browser/neeko/NeekoSecrets.sys.mjs plus NeekoSecrets.worker.js — per-profile OS keychain secrets (Keychain, libsecret), waiting event, never returned to UI or pages",
+    "pages/ — browser-owned pages served as about: names with base href fix, incl. start/private",
+    "branding/ — the app's icon and default prefs; can replace any Firefox branding file",
+    "configs/ — per-OS build configs: common/, linux/, macos/, windows/",
+    "configs/macos/helper.entitlements — signing entitlements for Mach-O helper binaries",
+    "tools/ — app-folder build, new-browser scaffolder, API/privacy/release tests",
+    "helpers/ — sample helper binaries used by helper-process tests",
+    "docs/ — api.md, using-neeko.md, lessons, privacy inventory/decisions/research"
+  ],
+  "run": [
+    "make — set up if needed, build, and launch with ui/ and throwaway profile",
+    "make build — artifact dev build only using Mozilla prebuilt core",
+    "make update — quit running dev build, rebuild, and relaunch",
+    "make release — full from-source build packaged into dist/ as .app and .dmg",
+    "python3 tools/test_api.py — end-to-end API and bundled UI checks, 10 seconds",
+    "python3 tools/test_privacy.py — mitmproxy connection audit from fresh profile, ~6 minutes",
+    "python3 tools/test_release.py — packaged app identity, prefs, and bundled UI check",
+    "bun tools/new-browser.ts ../mybrowser --name MyBrowser — scaffold browser repo with neeko submodule"
+  ],
+  "conventions": [
+    "Keep neeko code in its own folders; patches to Firefox files few and minimal",
+    "Never modify engine code (dom/, layout/, netwerk/, js/, gfx/) without asking and explaining update cost",
+    "Every new API feature must have a fallback, docs, and demo UI coverage",
+    "neeko API only for browser's own UI, never web pages; treat web content as untrusted",
+    "Verify every pref/build-flag against current Firefox source, never memory or chats",
+    "Add features one at a time following ROADMAP.md; flag MPL-2.0 licensing questions",
+    "Run privacy test after every Firefox update or network-touching change; new connections need approval",
+    "After significant changes verify build works and patches still apply cleanly"
+  ],
+  "layerSheets": {
+    "api-client": {
+      "summary": "UI-side `neeko` global injected into the custom UI page before page scripts run. It turns every API call into a message-port RPC (promise of the reply) and delivers server events to listeners. It never touches Firefox directly, so the same file works sandboxed; it carries only plain data.",
+      "map": [
+        {
+          "name": "RPC call mechanism",
+          "files": [
+            "src/browser/neeko/neeko-api.js"
+          ]
+        },
+        {
+          "name": "Event subscription mechanism",
+          "files": [
+            "src/browser/neeko/neeko-api.js"
+          ]
+        },
+        {
+          "name": "neeko global surface",
+          "files": [
+            "src/browser/neeko/neeko-api.js"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "API call",
+          "steps": [
+            "UI calls neeko method",
+            "neeko-api.js assigns id and posts message with method plus params over port",
+            "pending promise stored by id",
+            "reply message resolves or rejects promise with result or error"
+          ]
+        },
+        {
+          "name": "Event delivery",
+          "steps": [
+            "Firefox posts event message over port",
+            "neeko-api.js looks up listeners by event name",
+            "each listener invoked with event data, errors reported not propagated"
+          ]
+        }
+      ],
+      "files": [
+        "src/browser/neeko/neeko-api.js — UI-side neeko global: message-port RPC plus event listeners"
+      ],
+      "rules": [
+        "File value is a function taking the MessagePort; do not leak other globals into the page.",
+        "Keep all payloads plain data; nothing here touches Firefox directly.",
+        "Isolate listener exceptions with reportError so one bad listener cannot break event delivery."
+      ],
+      "edges": [
+        "Window shell — receives the MessagePort from it and is injected by it before page scripts",
+        "API server — every call is a message to it; every event arrives as a message from it",
+        "Demo UI — the UI built only on this neeko global"
+      ]
+    },
+    "window-shell": {
+      "summary": "NeekoWindow.sys.mjs hooks every Firefox window before first layout to hide native UI, mount the custom UI frame, and overlay the page exactly over the UI's content slot. neeko.css hides Firefox chrome and stacks UI (z-index 1) under page (z-index 2); neeko-ui.css adds overridable helpers for UI pages. With no custom UI configured it does nothing and Firefox looks normal.",
+      "map": [
+        {
+          "name": "Window hook / mount sequence",
+          "files": [
+            "src/browser/neeko/NeekoWindow.sys.mjs"
+          ]
+        },
+        {
+          "name": "UI source resolution (pref vs bundled)",
+          "files": [
+            "src/browser/neeko/NeekoWindow.sys.mjs"
+          ]
+        },
+        {
+          "name": "Content-slot overlay positioning",
+          "files": [
+            "src/browser/neeko/NeekoWindow.sys.mjs",
+            "src/browser/neeko/neeko.css"
+          ]
+        },
+        {
+          "name": "API injection (neeko global)",
+          "files": [
+            "src/browser/neeko/NeekoWindow.sys.mjs"
+          ]
+        },
+        {
+          "name": "Address-bar focus / fallback",
+          "files": [
+            "src/browser/neeko/NeekoWindow.sys.mjs"
+          ]
+        },
+        {
+          "name": "Firefox chrome hiding and stacking",
+          "files": [
+            "src/browser/neeko/neeko.css"
+          ]
+        },
+        {
+          "name": "Panel anchor for hidden-toolbar prompts",
+          "files": [
+            "src/browser/neeko/NeekoPanels.sys.mjs",
+            "src/browser/neeko/neeko.css"
+          ]
+        },
+        {
+          "name": "macOS window buttons and drag areas",
+          "files": [
+            "src/browser/neeko/neeko-ui.css",
+            "src/browser/neeko/NeekoWindow.sys.mjs",
+            "src/browser/neeko/neeko.css"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Window startup with custom UI",
+          "steps": [
+            "NeekoWindow runs before first layout",
+            "Set neeko attribute so neeko.css hides Firefox UI without removing elements",
+            "Resolve UI URL from neeko.ui.path pref or bundled app, mount full-window #neeko-ui frame",
+            "Inject neeko API object into UI page",
+            "Track data-neeko-content element and position #tabbrowser-tabbox over it",
+            "Focus UI address bar via Cmd+L, else show Firefox address bar",
+            "Hang Firefox panels from top of page via NeekoPanels"
+          ]
+        }
+      ],
+      "files": [
+        "src/browser/neeko/NeekoWindow.sys.mjs — per-window hook: hide chrome, mount UI frame, overlay page, inject API, focus address bar, wire panels",
+        "src/browser/neeko/neeko.css — hides Firefox UI elements, stacks UI frame under page, defines panel anchor",
+        "src/browser/neeko/neeko-ui.css — user-agent helpers for UI pages (e.g. macOS window buttons slot)"
+      ],
+      "rules": [
+        "Never remove hidden Firefox elements, only display:none them — Firefox logic depends on them staying in the document.",
+        "Do nothing when no custom UI is configured; plain Firefox must be preserved.",
+        "neeko-ui.css is a user-agent sheet: UI CSS must be able to override it.",
+        "Page overlay must match the UI's data-neeko-content slot; default is zero-size until positioned.",
+        "Window buttons and dragging: macOS places the buttons where the UI puts data-neeko-window-buttons, and the UI's -moz-window-dragging: drag areas move the window (NeekoWindow sets docShell.windowDraggingAllowed on every UI document; neeko.css keeps the page no-drag; neeko-ui.css makes controls no-drag). Linux keeps the system titlebar (firefox-neeko.js sets browser.tabs.inTitlebar 0 with GTK)."
+      ],
+      "edges": [
+        "API client — injects the neeko global the UI page consumes",
+        "API server — calls NeekoAPI for page API and NeekoPanels to re-anchor permission prompts",
+        "Demo UI — provides index.html and the data-neeko-content slot this layer positions over",
+        "Privacy defaults — reads neeko.ui.path pref to locate the custom UI"
+      ]
+    },
+    "demo-ui": {
+      "summary": "Demo UI is a plain HTML/CSS/JS browser interface that demonstrates every neeko API feature and nothing else. It talks only to the global `neeko` object (see docs/api.md) and is intentionally replaceable. A newcomer must grasp: it owns no privilege — all browser work goes through the API, while shell-provided mount points position the page and window controls, drag/no-drag areas are marked in CSS for macOS window moving, and every new API feature lands here as a demo, including the window container/profile picker.",
+      "map": [
+        {
+          "name": "Tab list",
+          "files": [
+            "ui/app.js",
+            "ui/index.html",
+            "ui/style.css"
+          ]
+        },
+        {
+          "name": "Address bar and back/forward/reload navigation",
+          "files": [
+            "ui/app.js",
+            "ui/index.html"
+          ]
+        },
+        {
+          "name": "Permission prompt bar with click-delay",
+          "files": [
+            "ui/app.js",
+            "ui/index.html"
+          ]
+        },
+        {
+          "name": "Downloads list",
+          "files": [
+            "ui/app.js",
+            "ui/index.html"
+          ]
+        },
+        {
+          "name": "Fullscreen button",
+          "files": [
+            "ui/app.js",
+            "ui/index.html"
+          ]
+        },
+        {
+          "name": "Tab details round 2 (favicon, mute, crash, duplicate, move)",
+          "files": [
+            "ui/app.js",
+            "ui/index.html",
+            "ui/style.css"
+          ]
+        },
+        {
+          "name": "Tab groups",
+          "files": [
+            "ui/app.js",
+            "ui/index.html",
+            "ui/style.css"
+          ]
+        },
+        {
+          "name": "Browser's own pages and settings/search demo",
+          "files": [
+            "ui/app.js",
+            "ui/index.html"
+          ]
+        },
+        {
+          "name": "Window profile/container picker",
+          "files": [
+            "ui/app.js",
+            "ui/index.html",
+            "ui/style.css"
+          ]
+        },
+        {
+          "name": "Window drag regions",
+          "files": [
+            "ui/style.css"
+          ]
+        },
+        {
+          "name": "Layout and dark theme",
+          "files": [
+            "ui/style.css",
+            "ui/index.html"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Tab updates render",
+          "steps": [
+            "API emits tab/event updates",
+            "app.js keeps tabs/items maps and currentId",
+            "rebuilds tab list item (title, close, status)",
+            "updates address bar unless user is editing",
+            "updates back/forward/reload state"
+          ]
+        },
+        {
+          "name": "Permission prompt round-trip",
+          "steps": [
+            "prompt event stored in prompts map by id",
+            "app.js renders promptBar with delayed Allow/Deny buttons",
+            "PROMPT_DELAY (500ms) guards against click-jacking",
+            "user answer sent back through neeko API",
+            "bar cleared"
+          ]
+        },
+        {
+          "name": "Download progress",
+          "steps": [
+            "download events update downloadList",
+            "section unhidden while active",
+            "entries show progress/status until done"
+          ]
+        }
+      ],
+      "files": [
+        "ui/app.js — tab/address/prompt/download logic built only on global `neeko`",
+        "ui/index.html — shell mount points (data-neeko-content, data-neeko-window-buttons) plus toolbar/tabs/prompt/downloads elements",
+        "ui/style.css — grid layout (tab sidebar, toolbar, content), dark theme, window-drag regions"
+      ],
+      "rules": [
+        "Build only on the `neeko` global; no privileged Firefox access from this layer.",
+        "Do not remove or rename data-neeko-content and data-neeko-window-buttons mount points.",
+        "Do not overwrite the address bar while the user is typing (editing guard).",
+        "Keep the prompt-button delay; never answer prompts instantly on appearance.",
+        "Keep CSP script-src chrome:; no remote or inline scripts.",
+        "Mark window drag regions in the stylesheet; a drag style added to an already-showing element does not take effect until it is redrawn."
+      ],
+      "edges": [
+        "API client — every tab, navigation, prompt, fullscreen, and download call goes through the `neeko` global",
+        "Window shell — shell mounts this page, overlays page content on data-neeko-content, and places macOS window buttons at data-neeko-window-buttons"
+      ]
+    },
+    "privacy": {
+      "summary": "This layer sets Neeko's no-telemetry baseline: default prefs in firefox-neeko-privacy.js plus a few non-privacy defaults in firefox-neeko.js, with branding/prefs.js as the per-browser override point. Startup-only behavior that prefs cannot express lives in NeekoPrivacy.sys.mjs (DRM-gated plugin updates). Browsers built on Neeko inherit all of it automatically from first launch unless they explicitly override it.",
+      "map": [
+        {
+          "name": "No-telemetry / privacy default prefs",
+          "files": [
+            "src/browser/neeko/firefox-neeko-privacy.js"
+          ]
+        },
+        {
+          "name": "DRM-gated codec/plugin update behavior",
+          "files": [
+            "src/browser/neeko/NeekoPrivacy.sys.mjs"
+          ]
+        },
+        {
+          "name": "Custom UI path default",
+          "files": [
+            "src/browser/neeko/firefox-neeko.js"
+          ]
+        },
+        {
+          "name": "Helper-process executable fallbacks",
+          "files": [
+            "src/browser/neeko/firefox-neeko.js"
+          ]
+        },
+        {
+          "name": "Per-browser pref overrides",
+          "files": [
+            "branding/prefs.js"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Startup pref precedence",
+          "steps": [
+            "Firefox reads defaults/preferences in reverse alphabetical order",
+            "Firefox's firefox.js sets its own values",
+            "firefox-neeko-privacy.js and firefox-neeko.js override them",
+            "branding firefox-branding.js / prefs.js overrides Neeko",
+            "User about:config / Settings changes win at runtime"
+          ]
+        },
+        {
+          "name": "DRM-gated plugin updates",
+          "steps": [
+            "NeekoPrivacy.init() runs once before first window",
+            "Check media.eme.enabled; if DRM on, default media.gmp-manager.updateEnabled to true",
+            "Observe media.eme.enabled for later user opt-in",
+            "Firefox waits ~10s after DRM opt-in before checking aus5.mozilla.org"
+          ]
+        }
+      ],
+      "files": [
+        "src/browser/neeko/firefox-neeko-privacy.js — the privacy defaults: KILL-list off-switches plus approved defaults",
+        "src/browser/neeko/NeekoPrivacy.sys.mjs — startup privacy behavior prefs cannot express (DRM-gated plugin updates)",
+        "src/browser/neeko/firefox-neeko.js — non-privacy Neeko defaults: neeko.ui.path plus helper-process fallbacks",
+        "branding/prefs.js — this browser's own defaults, read after Neeko's so they win"
+      ],
+      "rules": [
+        "Defaults, not locks: any pref here can be switched back by the browser's own prefs or by the user in about:config/Settings.",
+        "Do not rename firefox-neeko*.js casually: reverse-alphabetical load order is what makes Neeko beat firefox.js and lose to firefox-branding.js.",
+        "NeekoPrivacy.init() only ever turns plugin updates on after DRM opt-in; it must never turn them off or override a browser that defaults them on.",
+        "What prefs cannot do (e.g. app updates) belongs elsewhere, not in the privacy pref file."
+      ],
+      "edges": [
+        "Firefox engine — every pref was verified against Firefox 156.0.1 source; load order comes from modules/libpref/Preferences.cpp",
+        "App build — Makefile / tooling places these pref files and NeekoPrivacy into the branded build and wires neeko.ui.path",
+        "Window shell / API server — run after this layer; they inherit the privacy baseline set here at startup"
+      ]
+    },
+    "api-server": {
+      "summary": "Privileged per-UI-page Firefox-side implementation of the neeko API: tabs (icons, mute, crash/error, duplicate, move, groups), navigation, prompts, fullscreen, downloads, bookmarks, browser-owned pages, profile containers, browser import, default-browser handling, fallback theming, find-in-page, status and events. It is built as message-port RPC exchanging only plain-data messages ({id, method/result/error} and {event, data}) so the same API can later run sandboxed. A newcomer must grasp: nothing live crosses the boundary, events are opt-in via events.listen, unhandled events fall back to Firefox's own UI, import/browser calls are click-gated so several profiles must go in one call, a window without a container loads nothing until the UI picks one, and a keychain call that waits on a system prompt is never cancelled but raises a waiting event. Helper processes, binaries declared in browser.json and found under neeko-helpers next to firefox, are a lazily started, product-neutral runtime in NeekoHelpers.sys.mjs.",
+      "map": [
+        {
+          "name": "RPC request/response dispatch",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Tabs open/close/select/duplicate/move, favicon, sound, mute, crash/error state",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Tab groups (create/remove/update, groupId membership)",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Profiles/containers per window (list/create/update/remove/clear, ephemeral switching, window binding, picker gating, replacement window placement on Linux)",
+          "files": [
+            "src/browser/neeko/NeekoContainers.sys.mjs",
+            "src/browser/neeko/NeekoWindow.sys.mjs",
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Browser import (other browsers, bookmarks-file, single/multi-profile fromBrowser, result shapes)",
+          "files": [
+            "src/browser/neeko/NeekoImport.sys.mjs",
+            "src/browser/neeko/NeekoAPI.sys.mjs",
+            "src/browser/neeko/NeekoPageParent.sys.mjs",
+            "src/browser/neeko/NeekoPageChild.sys.mjs"
+          ]
+        },
+        {
+          "name": "Navigation (go/back/forward/reload/URL) and fullscreen handling",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Event subscription (events.listen)",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Permission prompts and bookmarks request with Firefox fallback",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs",
+            "src/browser/neeko/NeekoPanels.sys.mjs"
+          ]
+        },
+        {
+          "name": "Browser-owned pages (about: pages, neekoPage go/open/settings/search, private flag)",
+          "files": [
+            "src/browser/neeko/NeekoPages.sys.mjs",
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Downloads list, state mapping, actions plus change events",
+          "files": [
+            "src/browser/neeko/NeekoDownloads.sys.mjs",
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Find in page (request event, find/next/previous/highlight/close)",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Link status and loading messages",
+          "files": [
+            "src/browser/neeko/NeekoAPI.sys.mjs"
+          ]
+        },
+        {
+          "name": "Helper processes (browser.json-declared binaries under neeko-helpers, lazy start on first request, crash restart with backoff)",
+          "files": [
+            "src/browser/neeko/NeekoHelpers.sys.mjs",
+            "src/browser/neeko/NeekoAPI.sys.mjs",
+            "src/browser/neeko/neeko-api.js"
+          ]
+        },
+        {
+          "name": "Secrets (keychain per profile: has/set/delete/change, waiting event while a system prompt is up; helper.fetch secrets option → X-Neeko-Secret-<name>)",
+          "files": [
+            "src/browser/neeko/NeekoSecrets.sys.mjs",
+            "src/browser/neeko/NeekoSecrets.worker.js",
+            "src/browser/neeko/NeekoHelpers.sys.mjs"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "UI method call",
+          "steps": [
+            "UI page sends {id, method, params} as plain data",
+            "Per-page NeekoAPI instance dispatches to Firefox internals",
+            "Result converted to plain data, returned as {id, result}",
+            "Failure returned as {id, error: {message}}"
+          ]
+        },
+        {
+          "name": "Event with fallback",
+          "steps": [
+            "UI declares interest via events.listen",
+            "Firefox occurrence emits only to listening pages as {event, data}",
+            "If UI handles it (e.g. prompts.open, downloads.start), Firefox panel stays closed and UI answer is carried out",
+            "If nobody listens, Firefox's own panel/UI steps in"
+          ]
+        },
+        {
+          "name": "Helper call",
+          "steps": [
+            "neeko.helper.fetch / neekoPage.helper.fetch",
+            "NeekoAPI or NeekoPageParent picks the caller (ui|page:<name>, container, private)",
+            "NeekoHelpers starts <GreBinD>/neeko-helpers/<name> on first request, reads {\"port\":N}",
+            "system-module fetch to 127.0.0.1 adds Authorization: Bearer and X-Neeko-* headers (caller-set ones are refused)",
+            "body streams back as helper.chunk/helper.end messages into a real Response"
+          ]
+        },
+        {
+          "name": "Keychain call waiting on a system prompt",
+          "steps": [
+            "A keychain call (set/has/delete/change, or the secret read in a helper request) starts in NeekoSecrets",
+            "If it is still outstanding after one second, a waiting event fires with { waiting: true }",
+            "The call is never cancelled or timed out; it returns when the user answers the system prompt",
+            "On return, a waiting event fires with { waiting: false }"
+          ]
+        }
+      ],
+      "files": [
+        "src/browser/neeko/NeekoAPI.sys.mjs — per-UI-page RPC server: tabs, navigation, prompts, fullscreen, events and fallback logic",
+        "src/browser/neeko/NeekoHelpers.sys.mjs — lazy lifecycle of browser.json-declared helper processes",
+        "src/browser/neeko/NeekoContainers.sys.mjs — profile/container store, userContextId binding, ephemeral switching with wipe, wipe/clear and change events, and re-placing a replacement window on Linux until it stays",
+        "src/browser/neeko/NeekoWindow.sys.mjs — per-window container binding, picker gating and pending-URL handling",
+        "src/browser/neeko/NeekoImport.sys.mjs — imports from other browsers with plain-data result shapes, single profile or multi-profile profiles[] map",
+        "src/browser/neeko/NeekoPanels.sys.mjs — hangs Firefox's panels (prompts, passwords, add-on installs, downloads) from the page top; hands permission prompts to a listening UI and keeps the downloads panel shut while the UI shows downloads",
+        "src/browser/neeko/NeekoDownloads.sys.mjs — window downloads as plain data plus change events over Firefox Downloads list",
+        "src/browser/neeko/NeekoPages.sys.mjs — private-window first-tab start-page swap and neekoPage private flag",
+        "src/browser/neeko/NeekoPageParent.sys.mjs — page-side parent actor including click-gated container/import calls",
+        "src/browser/neeko/NeekoPageChild.sys.mjs — page-side child actor exposing click state and container id",
+        "src/browser/neeko/neeko-api.js — UI/page-side client for the plain-data contract",
+        "helpers/hello.py — the demo app's helper (tools/test_helper.py is the echo helper test_api.js runs against)",
+        "src/browser/neeko/NeekoSecrets.sys.mjs — secrets API (names, validation, change events, waiting event) and readSecret, which only NeekoHelpers uses",
+        "src/browser/neeko/NeekoSecrets.worker.js — ChromeWorker: js-ctypes to macOS Security.framework SecItem* or Linux libsecret, with test-only keychain redirection"
+      ],
+      "rules": [
+        "Only plain data crosses UI boundary; never pass live Firefox objects.",
+        "Send an event only to pages that subscribed via events.listen.",
+        "Nobody listening means Firefox's own UI handles it; do not suppress native panels by default.",
+        "Tab and download ids are small session-unique numbers via WeakMap so they survive UI reloads.",
+        "One NeekoAPI/NeekoDownloads view per UI page; lifetime ends with the page.",
+        "Listening for find or status hides Firefox's find bar / status bubble; unknown menu names are rejected by the build.",
+        "Helper processes start lazily on the first request, never at startup; an app with the feature off must have no process and no traffic.",
+        "Helper binaries are looked up at <GreBinD>/neeko-helpers/<name>; the neeko.helpers.path pref overrides that for tests only.",
+        "Shipped helpers must be real signed files, not symlinks; only dev builds link them.",
+        "A helper must exit when its stdin closes, because make stop does not kill helper processes and a leftover helper can hold its port.",
+        "Neeko stays product-neutral: no keys, secrets or product-specific details in its code or docs.",
+        "Helper requests reject unknown options (like the rest of the API); callers can't set Authorization, Host or X-Neeko-* headers, a request that tries is refused, not stripped.",
+        "Secret values never return to the UI or a page, nor appear in errors or logs; only NeekoHelpers reads one (readSecret), for a request that names it. No keychain means reject, never a file."
+      ],
+      "edges": [
+        "API client — UI side neeko-api.js speaks the {id,method}/{event,data} plain-data contract documented in docs/api.md",
+        "Window shell — per-window hook creates the per-page NeekoAPI and injects it into the mounted UI",
+        "Firefox engine — wraps native tabs, session, Downloads.sys.mjs/DownloadsCommon, permission notifications, and toolbar panels",
+        "Build packaging — helper binaries declared in browser.json are packaged by tools/app.ts and the Makefile into the dev build (as links), the macOS .app (as signed copies) and the Linux archive/installer under neeko-helpers/ (app-build layer)"
+      ]
+    },
+    "app-build": {
+      "summary": "This layer turns an app folder (browser.json + ui/ + branding/) into a branded Firefox build via surfer and Firefox's --with-branding mechanism. It is built as bun scripts driven by the Makefile: config/branding/dist steps in tools/app.ts, scaffolding in tools/new-browser.ts, and build location in tools/builds.py. A newcomer must grasp that all app changes land in one generated branding folder and Firefox's own files stay untouched.",
+      "map": [
+        {
+          "name": "app config step (write surfer.json)",
+          "files": [
+            "tools/app.ts"
+          ]
+        },
+        {
+          "name": "app branding step (write release branding folder)",
+          "files": [
+            "tools/app.ts"
+          ]
+        },
+        {
+          "name": "app dist step (copy release into dist)",
+          "files": [
+            "tools/app.ts"
+          ]
+        },
+        {
+          "name": "new browser scaffolding",
+          "files": [
+            "tools/new-browser.ts"
+          ]
+        },
+        {
+          "name": "build location for tests",
+          "files": [
+            "tools/builds.py"
+          ]
+        },
+        {
+          "name": "app manifest (browser.json)",
+          "files": [
+            "browser.json"
+          ]
+        },
+        {
+          "name": "Linux install / uninstall (program in ~/.local/share/<name>/app, launcher with -app, desktop entry, icons)",
+          "files": [
+            "tools/app.ts",
+            "Makefile"
+          ]
+        },
+        {
+          "name": "make wipe (the app's data: profiles, caches, macOS prefs and saved state, keychain secrets via security / secret-tool including libsecret's file backend, the dev profile)",
+          "files": [
+            "tools/app.ts",
+            "Makefile",
+            "tools/test_wipe.py"
+          ]
+        },
+        {
+          "name": "app helpers (browser.json \"helpers\": dev links after every mach build, copies in the release .app/.dmg, Linux install and archive)",
+          "files": [
+            "tools/app.ts",
+            "Makefile",
+            "configs/macos/helper.entitlements"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "Build an app",
+          "steps": [
+            "Read app folder via readApp in tools/app.ts",
+            "Write surfer.json config before Surfer runs",
+            "Run Surfer import/build",
+            "Write generated Firefox branding folder after import",
+            "Copy finished release into dist"
+          ]
+        },
+        {
+          "name": "Start a new browser",
+          "steps": [
+            "Run tools/new-browser.ts with folder/name/neeko/ref",
+            "Write browser.json, demo UI copy, branding, Makefile, README",
+            "Pin Neeko as submodule at version",
+            "Make first commit, then make"
+          ]
+        },
+        {
+          "name": "Install on Linux",
+          "steps": [
+            "make install",
+            "make build",
+            "mach build browser/installer/stage-package",
+            "app.ts install copies dist/firefox into ~/.local/share/<name>/app, plus the app's helpers into its neeko-helpers/",
+            "writes browser/application.ini (RemotingName = app id)",
+            "launcher ~/.local/bin/<name> (-app, MOZ_APP_LAUNCHER)",
+            "desktop entry and hicolor icons"
+          ]
+        },
+        {
+          "name": "Package helpers",
+          "steps": [
+            "make build",
+            "mach build (assembles the dev .app afresh)",
+            "app.ts helpers links each helper into Contents/MacOS/neeko-helpers (dist/bin on Linux)",
+            "make release",
+            "app.ts dist copies them into the .app, ad hoc codesigns Mach-O ones with helper.entitlements",
+            "remakes the .dmg from that .app with hdiutil (mozpack dmg.py steps)"
+          ]
+        },
+        {
+          "name": "Wipe Linux keychain secrets",
+          "steps": [
+            "make wipe lists the app's neeko.Secret items by xdg:schema",
+            "if that search is empty, searches by app and keeps only items with exactly app, profile and name",
+            "clears each kept item by its attributes",
+            "searches again and warns about any Neeko item left behind"
+          ]
+        }
+      ],
+      "files": [
+        "tools/app.ts — app step: surfer.json config, branding folder, dist copy, wipe",
+        "tools/new-browser.ts — scaffold a new browser repo pinned to Neeko",
+        "tools/builds.py — locate dev/release builds for the test tools (.app on macOS; dist/bin or an installed folder on Linux), launch command, sandbox read prefs",
+        "browser.json — app manifest read by the build",
+        "tools/test_wipe.py — wipe tests against a fake keychain, including Linux secret-tool output"
+      ],
+      "rules": [
+        "Nothing besides the Makefile should invoke tools/app.ts directly.",
+        "Never edit Firefox files in place; only write the generated branding folder.",
+        "After a rename the old bundle can linger; newest .app wins.",
+        "App icons need sips (macOS) or ImageMagick (Linux); without them Firefox's icons stay",
+        "make install / uninstall are Linux-only; they never touch the app's profiles (~/.config/mozilla/<name>). make wipe deletes them (asks first, YES=1 doesn't, refuses while the app runs); readApp refuses Firefox's names (Firefox, Mozilla) and org.mozilla. ids so it never can reach Firefox's data",
+        "make stop and make wipe match only command lines that start with the dev build's browser programs (.app's firefox and helper apps; dist/bin/firefox, plugin-container), never a build's compilers (-I…/dist/include) or packaging's tools in dist/ (xpcshell)",
+        "mach rebuilds the dev .app from scratch on every build (assemble_macos_bundle) and files put in dist/bin land in Contents/Resources: anything added to Contents/MacOS must be redone after mach build, as the helpers step does",
+        "codesign rejects XML comments in an entitlements file (AMFIUnserializeXML syntax error): explain configs/macos/helper.entitlements in tools/app.ts, not in the file",
+        "make release runs mach configure first and, where only MOZ_APP_VERSION_DISPLAY and PATH changed in obj-release/config/autoconf.mk, restores its old mtime: every C/C++ object depends on that file, so a version bump would recompile all of Firefox (~3h on the 8 GB M1; ~45 min with the guard). config.statusd/substs/ shows which configure values changed",
+        "make deps runs bun install with SHARP_IGNORE_GLOBAL_LIBVIPS=1: Surfer's sharp 0.32 otherwise compiles against a system libvips (Arch Linux) and needs node-gyp. Keep it on any new bun install",
+        "libsecret's file backend stores items without an xdg:schema attribute, so make wipe must fall back to searching by app and keep only items with exactly app, profile and name",
+        "secret-tool search prints item fields on stdout and the attribute lines on stderr, so wipe parsing must read both streams",
+        "secret-tool clear deletes every item matching the given attributes, so a secret sharing its attributes with another item is skipped with a warning rather than cleared"
+      ],
+      "edges": [
+        "Demo UI — its ui/ folder is the input app content the build packages",
+        "Firefox engine — receives generated branding folder via --with-branding and outputs dist builds",
+        "Test harness — finds dev/release builds through tools/builds.py"
+      ]
+    },
+    "test-harness": {
+      "summary": "This layer proves a built Neeko browser behaves: the API works end-to-end including containers, secrets and helper processes, first launch contacts no telemetry or tracking, a packaged release has its own identity, and `make wipe` removes only this app's data, including its keychain secrets. It is built as Python launchers that drive the real dev or packaged app over Marionette, plus JS check scripts run in chrome context and a mitmproxy add-on that records traffic. Newcomers must grasp that tests run against a real build with a fresh profile and a throwaway keychain, not unit mocks, so they need `make build` or `make release` first.",
+      "map": [
+        {
+          "name": "API end-to-end checks",
+          "files": [
+            "tools/test_api.js",
+            "tools/test_api.py"
+          ]
+        },
+        {
+          "name": "Secrets keychain isolation and waiting-event checks",
+          "files": [
+            "tools/test_api.py",
+            "tools/test_api.js"
+          ]
+        },
+        {
+          "name": "Container / profile checks",
+          "files": [
+            "tools/test_containers.js",
+            "tools/test_api.py"
+          ]
+        },
+        {
+          "name": "Helper process checks",
+          "files": [
+            "tools/test_helper.py",
+            "tools/test_release.py",
+            "tools/test_api.js",
+            "tools/test_api.py"
+          ]
+        },
+        {
+          "name": "Panel and window geometry checks",
+          "files": [
+            "tools/test_api.js",
+            "tools/test_api.py"
+          ]
+        },
+        {
+          "name": "Privacy / no-telemetry test",
+          "files": [
+            "tools/test_privacy.py",
+            "tools/privacy_proxy.py"
+          ]
+        },
+        {
+          "name": "Release identity checks",
+          "files": [
+            "tools/test_release.py"
+          ]
+        },
+        {
+          "name": "Marionette chrome-context driver",
+          "files": [
+            "tools/marionette.py"
+          ]
+        },
+        {
+          "name": "Privacy traffic recorder",
+          "files": [
+            "tools/privacy_proxy.py"
+          ]
+        },
+        {
+          "name": "Wipe / app-running / secrets checks (incl. Linux file backend)",
+          "files": [
+            "tools/test_wipe.py"
+          ]
+        }
+      ],
+      "flows": [
+        {
+          "name": "API test run",
+          "steps": [
+            "test_api.py launches dev build (or --app) with fresh profile, Marionette, and bare test UI",
+            "Each run gets a throwaway keychain: a macOS keychain file via a test-only pref, or libsecret's file backend via env on Linux",
+            "Serves localhost test pages and injects test_api.js into browser window chrome context",
+            "test_api.js drives UI's neeko object the way a UI would, one line per check",
+            "Checks the test secret is in the throwaway keychain, not the user's, and that the waiting event reaches UI and pages",
+            "Second launch without UI folder checks bundled in-app UI loads and gets API",
+            "Exits non-zero if any check fails"
+          ]
+        },
+        {
+          "name": "Privacy test run",
+          "steps": [
+            "test_privacy.py starts mitmproxy via uvx with fresh cert trusted in brand-new profile",
+            "First launch of dev build (or --app) left idle then quit normally",
+            "Second launch browses ordinary sites in same profile",
+            "Final launch without proxy checks about:telemetry / about:glean show upload disabled and no pending ping",
+            "Fails on blocked endpoints per docs/privacy/decisions.md or unexpected idle traffic"
+          ]
+        },
+        {
+          "name": "Release test run",
+          "steps": [
+            "test_release.py reads expected identity from app folder browser.json and Firefox pin",
+            "Launches packaged app with throwaway profile over Marionette",
+            "Checks program/profile name, bundle id/name/versions, telemetry/crash-reporter/updater compiled out, prefs, bundled UI+API",
+            "Checks each declared helper in neeko-helpers is a real signed executable, not a link",
+            "Then run test_api.py and test_privacy.py with --app on same release"
+          ]
+        },
+        {
+          "name": "Wipe test run",
+          "steps": [
+            "test_wipe.py runs make wipe in a throwaway home under /tmp",
+            "Puts fake security (macOS) or secret-tool (Linux) first on PATH over a made-up keychain",
+            "Fake keychain holds items with the neeko.Secret schema, items with no schema (file backend), other apps' items, and items with extra or missing attributes",
+            "Checks the app's secrets are listed and deleted while other apps' and other schemas' items stay",
+            "Checks a secret sharing its exact attributes with an extra-attribute item is kept and warned about",
+            "Checks refusals (app running, no answer) delete no secrets",
+            "Checks no secret value appears in the output"
+          ]
+        }
+      ],
+      "files": [
+        "tools/test_api.py — launches real build with fresh profile and throwaway keychain, runs test_api.js, checks bundled UI fallback and helper checks",
+        "tools/test_api.js — chrome-context checks driving the UI's neeko object, plus secrets keychain, waiting-event and panel geometry checks; panelRect measures the visible box and macWindowDragging reads the macOS drag region through ctypes/libobjc",
+        "tools/test_containers.js — chrome-context container/profile checks: window binding, CRUD, isolation",
+        "tools/test_helper.py — checks for the declared helper binary: packaged, lazy start, restart on crash",
+        "tools/test_privacy.py — first-launch plus browsing traffic test via mitmproxy, telemetry-disabled assertions",
+        "tools/test_release.py — packaged-app identity test: program/profile name, bundle id, compiled-out services, prefs+UI, helper binaries",
+        "tools/marionette.py — minimal WebDriver/Marionette client: run chrome-context scripts, send clicks",
+        "tools/privacy_proxy.py — mitmproxy add-on logging connect/request/tls-failed as JSON lines to $NEEKO_PRIVACY_LOG",
+        "tools/test_install.py — Linux: runs the installer in a throwaway HOME/XDG with another browser as implicit default; checks what it installs, that the default browser stays, what uninstall leaves",
+        "tools/test_relaunch.js — three launches of one profile (quit normally between, Marionette's recommended prefs off): picker after a relaunch, no restore bar, session restore brings windows back in their containers"
+      ],
+      "rules": [
+        "Needs a built app first: make build before test_api/test_privacy, make release before test_release (macOS-only; on Linux test an installed app with --app ~/.local/share/<name>/app, launched with -app like its launcher: builds.command).",
+        "Always use a fresh/throwaway profile; privacy test reuses one profile across its launches by design.",
+        "test_api.py needs no internet; test_privacy.py runs ~6 minutes and drives real network via mitmproxy/uvx. On Linux both need an X display (Xvfb works) and launch dev builds with MOZ_CRASHREPORTER_DISABLE, like mach run.",
+        "Scripts run in browser-window chrome context (gBrowser, document, Services), not page content — except test_api.js reaches the API via the neeko-ui frame.",
+        "Release checks read expected identity from browser.json beside dist/ and Neeko's Firefox pin — keep them in sync with App build layer.",
+        "test_api.py and test_privacy.py disable containers for their normal runs, because pages they open would otherwise wait for a container pick.",
+        "App-running/process matching must match only the browser's own programs (macOS Contents/MacOS/firefox + helpers, Linux dist/bin/firefox + plugin-container): an unanchored dist/ pattern also kills compile jobs carrying -I…/dist/include, and plain ^…/dist/ still matches xpcshell/host tools run from dist/.",
+        "Helper checks must prove no helper process or traffic exists until the first request, because an app with AI off must have neither.",
+        "The release helper check requires a real signed file: dev builds link helpers into the app, but release copies them, so a symlinked or unsigned Mach-O helper must fail."
+      ],
+      "edges": [
+        "App build — make build and make release produce the apps these tests launch; test_release.py checks the helper layout that the build's copy step writes",
+        "App build — make wipe (tools/app.ts) is what test_wipe.py exercises, including keychain and libsecret secret deletion, now also for schemaless file-backend items",
+        "Runtime (Neeko helpers / API) — helper and API checks drive the neeko object and the helper process the runtime starts lazily; test_api checks the secrets waiting event that the runtime emits",
+        "Runtime (container window replacement) — test_api geometry checks cover the placement of replacement windows, which the runtime re-applies until they stay on Linux"
+      ]
+    }
+  },
+  "builtAt": "18f19ca"
+}
